@@ -1,3 +1,8 @@
+#ifdef HAVE_OPENGL
+// Cocoa.h includes NSOpenGL, which generate a warning, skip GL warnings
+#define GL_SILENCE_DEPRECATION
+#endif
+
 #include "cocoa_display_window.h"
 #include <stdio.h>
 #include <vector>
@@ -102,7 +107,6 @@ public:
 #endif
 
 #ifdef HAVE_OPENGL
-#define GL_SILENCE_DEPRECATION
 #import <OpenGL/gl.h>
 #import <OpenGL/glu.h>
 #endif
