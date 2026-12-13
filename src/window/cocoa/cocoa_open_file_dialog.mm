@@ -30,18 +30,13 @@ void CocoaOpenFileDialog::SetFilename(const std::string &filename)
 
 void CocoaOpenFileDialog::SetDefaultExtension(const std::string& extension)
 {
-    if (@available(macOS 12.0, *)) {
-        NSString* extensionString = [NSString stringWithUTF8String:extension.c_str()];
-        UTType* utType = [UTType typeWithFilenameExtension:extensionString];
-        if (utType) {
-            [((__bridge NSOpenPanel*)panel) setAllowedContentTypes:@[utType]];
-        } else {
-            // Fallback for unknown extensions
-            [((__bridge NSOpenPanel*)panel) setAllowedContentTypes:@[]];
-        }
+    NSString* extensionString = [NSString stringWithUTF8String:extension.c_str()];
+    UTType* utType = [UTType typeWithFilenameExtension:extensionString];
+    if (utType) {
+        [((__bridge NSOpenPanel*)panel) setAllowedContentTypes:@[utType]];
     } else {
-        NSString* extensionString = [NSString stringWithUTF8String:extension.c_str()];
-        [((__bridge NSOpenPanel*)panel) setAllowedFileTypes:@[extensionString]];
+        // Fallback for unknown extensions
+        [((__bridge NSOpenPanel*)panel) setAllowedContentTypes:@[]];
     }
 }
 
@@ -88,73 +83,42 @@ bool CocoaOpenFileDialog::Show()
     // IMPORTANT: Allow selection of files that may not match the exact content type
     [((__bridge NSOpenPanel*)panel) setAllowsOtherFileTypes:YES];
 
-    if (@available(macOS 12.0, *)) {
-        if (!_filters.empty())
-        {
-            NSArray* fileTypeStrings = [[NSString stringWithUTF8String:_filters[_filterIndex].second.c_str()] componentsSeparatedByString:@";"];
-            NSMutableArray<UTType*>* utTypes = [NSMutableArray array];
-            for (NSString* typeString in fileTypeStrings) {
-                // Strip wildcard prefix (*.ext -> ext)
-                NSString* extension = typeString;
-                if ([extension hasPrefix:@"*."]) {
-                    extension = [extension substringFromIndex:2];
-                } else if ([extension hasPrefix:@"*"]) {
-                    extension = [extension substringFromIndex:1];
-                }
-
-                // Handle special case for *.*
-                if ([extension isEqualToString:@".*"] || [extension isEqualToString:@"*"]) {
-                    // Allow all file types - set empty array
-                    [((__bridge NSOpenPanel*)panel) setAllowedContentTypes:@[]];
-                    return runModalAndGetResults();
-                }
-
-                UTType* utType = [UTType typeWithFilenameExtension:extension];
-                if (utType) {
-                    [utTypes addObject:utType];
-                }
-                // If UTType doesn't exist (like .wad), allowsOtherFileTypes will handle it
+    if (!_filters.empty())
+    {
+        NSArray* fileTypeStrings = [[NSString stringWithUTF8String:_filters[_filterIndex].second.c_str()] componentsSeparatedByString:@";"];
+        NSMutableArray<UTType*>* utTypes = [NSMutableArray array];
+        for (NSString* typeString in fileTypeStrings) {
+            // Strip wildcard prefix (*.ext -> ext)
+            NSString* extension = typeString;
+            if ([extension hasPrefix:@"*."]) {
+                extension = [extension substringFromIndex:2];
+            } else if ([extension hasPrefix:@"*"]) {
+                extension = [extension substringFromIndex:1];
             }
-            if ([utTypes count] > 0) {
-                [((__bridge NSOpenPanel*)panel) setAllowedContentTypes:utTypes];
-            } else {
-                // Fallback if no valid UTTypes could be created - allow all files
+
+            // Handle special case for *.*
+            if ([extension isEqualToString:@".*"] || [extension isEqualToString:@"*"]) {
+                // Allow all file types - set empty array
                 [((__bridge NSOpenPanel*)panel) setAllowedContentTypes:@[]];
+                return runModalAndGetResults();
             }
-        }
-        else
-        {
-            [((__bridge NSOpenPanel*)panel) setAllowedContentTypes:@[]]; // No filters
-        }
-    } else {
-        if (!_filters.empty())
-        {
-            NSArray* fileTypeStrings = [[NSString stringWithUTF8String:_filters[_filterIndex].second.c_str()] componentsSeparatedByString:@";"];
-            NSMutableArray<NSString*>* cleanExtensions = [NSMutableArray array];
-            for (NSString* typeString in fileTypeStrings) {
-                // Strip wildcard prefix (*.ext -> ext)
-                NSString* extension = typeString;
-                if ([extension hasPrefix:@"*."]) {
-                    extension = [extension substringFromIndex:2];
-                } else if ([extension hasPrefix:@"*"]) {
-                    extension = [extension substringFromIndex:1];
-                }
 
-                // Handle special case for *.*
-                if ([extension isEqualToString:@".*"] || [extension isEqualToString:@"*"]) {
-                    // Allow all file types - set nil
-                    [((__bridge NSOpenPanel*)panel) setAllowedFileTypes:nil];
-                    return runModalAndGetResults();
-                }
-
-                [cleanExtensions addObject:extension];
+            UTType* utType = [UTType typeWithFilenameExtension:extension];
+            if (utType) {
+                [utTypes addObject:utType];
             }
-            [((__bridge NSOpenPanel*)panel) setAllowedFileTypes:cleanExtensions];
+            // If UTType doesn't exist (like .wad), allowsOtherFileTypes will handle it
         }
-        else
-        {
-            [((__bridge NSOpenPanel*)panel) setAllowedFileTypes:nil]; // No filters - allow all
+        if ([utTypes count] > 0) {
+            [((__bridge NSOpenPanel*)panel) setAllowedContentTypes:utTypes];
+        } else {
+            // Fallback if no valid UTTypes could be created - allow all files
+            [((__bridge NSOpenPanel*)panel) setAllowedContentTypes:@[]];
         }
+    }
+    else
+    {
+        [((__bridge NSOpenPanel*)panel) setAllowedContentTypes:@[]]; // No filters
     }
 
     return runModalAndGetResults();
