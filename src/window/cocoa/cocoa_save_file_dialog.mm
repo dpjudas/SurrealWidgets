@@ -9,25 +9,19 @@ CocoaSaveFileDialog::CocoaSaveFileDialog(DisplayWindow* owner)
 
 void CocoaSaveFileDialog::AddFilter(const std::string &filter_description, const std::string &filter_extension)
 {
-    if (@available(macOS 12.0, *)) {
-        NSArray* fileTypeStrings = [[NSString stringWithUTF8String:filter_extension.c_str()] componentsSeparatedByString:@";"];
-        NSMutableArray<UTType*>* utTypes = [NSMutableArray array];
-        for (NSString* typeString in fileTypeStrings) {
-            UTType* utType = [UTType typeWithFilenameExtension:typeString];
-            if (utType) {
-                [utTypes addObject:utType];
-            }
+    NSArray* fileTypeStrings = [[NSString stringWithUTF8String:filter_extension.c_str()] componentsSeparatedByString:@";"];
+    NSMutableArray<UTType*>* utTypes = [NSMutableArray array];
+    for (NSString* typeString in fileTypeStrings) {
+        UTType* utType = [UTType typeWithFilenameExtension:typeString];
+        if (utType) {
+            [utTypes addObject:utType];
         }
-        if ([utTypes count] > 0) {
-            [((__bridge NSSavePanel*)panel) setAllowedContentTypes:utTypes];
-        } else {
-            // Fallback if no valid UTTypes could be created
-            [((__bridge NSSavePanel*)panel) setAllowedContentTypes:@[]];
-        }
+    }
+    if ([utTypes count] > 0) {
+        [((__bridge NSSavePanel*)panel) setAllowedContentTypes:utTypes];
     } else {
-        // Fallback for older macOS versions (e.g., use file extensions directly)
-        NSArray* fileTypeStrings = [[NSString stringWithUTF8String:filter_extension.c_str()] componentsSeparatedByString:@";"];
-        [((__bridge NSSavePanel*)panel) setAllowedFileTypes:fileTypeStrings];
+        // Fallback if no valid UTTypes could be created
+        [((__bridge NSSavePanel*)panel) setAllowedContentTypes:@[]];
     }
 }
 
@@ -40,18 +34,13 @@ void CocoaSaveFileDialog::SetInitialDirectory(const std::string& path)
 
 void CocoaSaveFileDialog::SetDefaultExtension(const std::string& extension)
 {
-    if (@available(macOS 12.0, *)) {
-        NSString* extensionString = [NSString stringWithUTF8String:extension.c_str()];
-        UTType* utType = [UTType typeWithFilenameExtension:extensionString];
-        if (utType) {
-            [((__bridge NSSavePanel*)panel) setAllowedContentTypes:@[utType]];
-        } else {
-            // Fallback for unknown extensions
-            [((__bridge NSSavePanel*)panel) setAllowedContentTypes:@[]];
-        }
+    NSString* extensionString = [NSString stringWithUTF8String:extension.c_str()];
+    UTType* utType = [UTType typeWithFilenameExtension:extensionString];
+    if (utType) {
+        [((__bridge NSSavePanel*)panel) setAllowedContentTypes:@[utType]];
     } else {
-        NSString* extensionString = [NSString stringWithUTF8String:extension.c_str()];
-        [((__bridge NSSavePanel*)panel) setAllowedFileTypes:@[extensionString]];
+        // Fallback for unknown extensions
+        [((__bridge NSSavePanel*)panel) setAllowedContentTypes:@[]];
     }
 }
 
@@ -77,11 +66,7 @@ void CocoaSaveFileDialog::SetFilename(const std::string &filename)
 
 void CocoaSaveFileDialog::ClearFilters()
 {
-    if (@available(macOS 12.0, *)) {
-        [((__bridge NSSavePanel*)panel) setAllowedContentTypes:@[]];
-    } else {
-        [((__bridge NSSavePanel*)panel) setAllowedFileTypes:@[]];
-    }
+    [((__bridge NSSavePanel*)panel) setAllowedContentTypes:@[]];
 }
 
 void CocoaSaveFileDialog::SetFilterIndex(int filter_index)
