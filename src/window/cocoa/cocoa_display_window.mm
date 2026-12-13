@@ -101,6 +101,7 @@ public:
 
 #import <QuartzCore/CAMetalLayer.h>
 #import <QuartzCore/CATransaction.h>
+#import <QuartzCore/CADisplayLink.h>
 
 #ifdef HAVE_METAL
 #import <Metal/Metal.h>
@@ -203,7 +204,7 @@ public:
     RenderAPI renderAPI = RenderAPI::Unspecified;
     std::shared_ptr<CocoaDisplayWindowLifetime> lifetime = std::make_shared<CocoaDisplayWindowLifetime>();
 
-    CVDisplayLinkRef displayLink = nullptr;
+    CADisplayLink* displayLink = nil;
 
     CGColorSpaceRef colorSpace = nullptr;
     CGContextRef bitmapContext = nullptr;
@@ -224,8 +225,8 @@ public:
     void initOpenGL(ZWidgetView* view);
     void updateDrawableSize(CGSize size);
 
-    CVReturn displayLinkOutputCallback(CVDisplayLinkRef displayLink, const CVTimeStamp* inNow, const CVTimeStamp* inOutputTime, CVOptionFlags flagsIn, CVOptionFlags* flagsOut, void* displayLinkContext);
-    void startDisplayLink();
+    void onDisplayLink();
+    void startDisplayLink(NSView* view);
     void stopDisplayLink();
 
     ~CocoaDisplayWindowImpl()
@@ -237,28 +238,21 @@ public:
     }
 };
 
-static CVReturn DisplayLinkOutputCallback(CVDisplayLinkRef displayLink, const CVTimeStamp* inNow, const CVTimeStamp* inOutputTime, CVOptionFlags flagsIn, CVOptionFlags* flagsOut, void* displayLinkContext)
-{
-    CocoaDisplayWindowImpl* impl = (CocoaDisplayWindowImpl*)displayLinkContext;
-    return impl->displayLinkOutputCallback(displayLink, inNow, inOutputTime, flagsIn, flagsOut, displayLinkContext);
-}
-
-void CocoaDisplayWindowImpl::startDisplayLink()
+void CocoaDisplayWindowImpl::startDisplayLink(NSView* view)
 {
     if (displayLink) return;
 
-    CVDisplayLinkCreateWithActiveCGDisplays(&displayLink);
-    CVDisplayLinkSetOutputCallback(displayLink, &DisplayLinkOutputCallback, this);
-    CVDisplayLinkStart(displayLink);
+    displayLink = [view displayLinkWithTarget:view selector:@selector(displayLinkFired:)];
+    [displayLink addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
 }
 
 void CocoaDisplayWindowImpl::stopDisplayLink()
 {
     if (!displayLink) return;
 
-    CVDisplayLinkStop(displayLink);
-    CVDisplayLinkRelease(displayLink);
-    displayLink = nullptr;
+    // Display link retains the view until it's invalidated
+    [displayLink invalidate];
+    displayLink = nil;
 }
 
 @interface ZWidgetView : NSView
@@ -335,6 +329,16 @@ void CocoaDisplayWindowImpl::stopDisplayLink()
     return YES;
 }
 
+- (void)displayLinkFired:(CADisplayLink*)sender
+{
+    if (!impl)
+    {
+        return;
+    }
+
+    impl->onDisplayLink();
+}
+
 - (void)setFrame:(NSRect)frame
 {
     [super setFrame:frame];
@@ -382,7 +386,7 @@ void CocoaDisplayWindowImpl::stopDisplayLink()
         // Just draw the existing bitmap (Update() handles regeneration asynchronously)
         if (impl->cgImage)
         {
-            CGContextRef context = (CGContextRef)[[NSGraphicsContext currentContext] graphicsPort];
+            CGContextRef context = [[NSGraphicsContext currentContext] CGContext];
             if (!context) {
                 return;
             }
@@ -417,7 +421,7 @@ void CocoaDisplayWindowImpl::stopDisplayLink()
         // needed by the existing OpenGL/Metal paths.
         if (impl->renderAPI == RenderAPI::OpenGL || impl->renderAPI == RenderAPI::Metal)
         {
-            impl->startDisplayLink();
+            impl->startDisplayLink(self);
         }
     }
 }
@@ -719,7 +723,7 @@ void CocoaDisplayWindowImpl::updateDrawableSize(CGSize size)
     }
 }
 
-CVReturn CocoaDisplayWindowImpl::displayLinkOutputCallback(CVDisplayLinkRef displayLink, const CVTimeStamp* inNow, const CVTimeStamp* inOutputTime, CVOptionFlags flagsIn, CVOptionFlags* flagsOut, void* displayLinkContext)
+void CocoaDisplayWindowImpl::onDisplayLink()
 {
     // Note: displayLink is only started for OpenGL/Metal rendering
     // Bitmap rendering is event-driven and doesn't use displayLink
@@ -743,7 +747,6 @@ CVReturn CocoaDisplayWindowImpl::displayLinkOutputCallback(CVDisplayLinkRef disp
         }
 #endif
     }
-    return kCVReturnSuccess;
 }
 
 CocoaDisplayWindow::CocoaDisplayWindow(DisplayWindowHost* windowHost, WidgetType type, DisplayWindow* owner, RenderAPI renderAPI)
