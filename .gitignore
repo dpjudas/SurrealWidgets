@@ -7,3 +7,5 @@
 # file systems
 .DS_Store
 *~
+/*.sln
+/.cppbuild

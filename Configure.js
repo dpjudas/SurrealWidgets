@@ -1,4 +1,9 @@
-import { Project, Target, File, FilePath, Directory, Environment } from "cppbuild";
+import { Project, Target, File, FilePath, Directory, Environment, PackageInstaller } from "cppbuild";
+
+Project.setName("SurrealWidgets");
+
+Project.addConfiguration("Debug");
+Project.addConfiguration("Release");
 
 var enableMetal = true;
 var enableOpenGL = true;
@@ -250,3 +255,28 @@ else if (Environment.isUnix()) {
 		surrealwidgets.addIncludePaths(["/usr/lib64/dbus-1.0/include"]);
 	}
 }
+
+var win32Artifacts = [
+	{ src: Directory.buildPath("Release/bin/surrealwidgets.lib"), dest: "Release/surrealwidgets.lib" },
+	{ src: Directory.buildPath("Release/bin/surrealwidgets.pdb"), dest: "Release/surrealwidgets.pdb" },
+	{ src: Directory.buildPath("Debug/bin/surrealwidgets.lib"), dest: "Debug/surrealwidgets.lib" },
+	{ src: Directory.buildPath("Debug/bin/surrealwidgets.pdb"), dest: "Debug/surrealwidgets.pdb" },
+];
+
+var linuxArtifacts = [
+	{ src: Directory.buildPath("Release/bin/surrealwidgets.a"), dest: "Release/surrealwidgets.a" },
+	{ src: Directory.buildPath("Debug/bin/surrealwidgets.a"), dest: "Debug/surrealwidgets.a" },
+];
+
+var pkg = PackageInstaller.add("SurrealWidgets");
+pkg.addIncludePaths(["include"]);
+pkg.addLinkLibraries(["surrealwidgets"]);
+pkg.addLibraryPaths(["Debug"], { configuration: "Debug" });
+pkg.addLibraryPaths(["Release"], { configuration: "Release" });
+if (Environment.isWindows()) {
+	pkg.addFiles(win32Artifacts);
+}
+else {
+	pkg.addFiles(linuxArtifacts);
+}
+pkg.addFiles(includes);
