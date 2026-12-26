@@ -274,6 +274,7 @@ pkg.addLinkLibraries(["surrealwidgets"]);
 pkg.addLibraryPaths(["Debug"], { configuration: "Debug" });
 pkg.addLibraryPaths(["Release"], { configuration: "Release" });
 if (Environment.isWindows()) {
+	pkg.addLinkLibraries(["Opengl32"]);
 	pkg.addFiles(win32Artifacts);
 }
 else {
